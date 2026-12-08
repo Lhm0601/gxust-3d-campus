@@ -142,9 +142,12 @@ for (const p of places) {
 const schematic = document.getElementById('schematic');
 const clock = new THREE.Clock();
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.05);        // 物理步长（碰撞、重力）要封顶，避免掉帧时穿过薄墙
   if (fly) {
-    fly.t += dt;
+    // 镜头平移用**真实经过时间**，不用封顶后的 dt：否则设备慢时 1.6 s 的动画会拖成 8 s，
+    // 违反 Spec「点击地点后 2 s 内镜头到位」。
+    fly.t += Math.min(raw, 0.25);
     const k = Math.min(fly.t / fly.dur, 1), e = k * k * (3 - 2 * k);
     controller.setPose({
       x: fly.from.x + (fly.to.x - fly.from.x) * e,
@@ -171,7 +174,7 @@ window.addEventListener('resize', () => {
 
 // 调试：window.__campus 暴露只读状态，供 tools/verify.py 读取
 window.__campus = {
-  layout, controller, colliders, scene, camera, renderer,
+  layout, controller, colliders, scene, camera, renderer, dorm,
   state: () => ({ ...controller.state(), places: places.length, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh) n++; }); return n; })() }),
   goTo: (name) => { const p = places.find((q) => q.name === name); if (p) goTo(p, null); return !!p; },
 };

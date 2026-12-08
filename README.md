@@ -85,6 +85,10 @@ src/
 tools/
   check_layout.mjs    布局数据校验（含高德 POI 反查）
   test_colliders.mjs  碰撞与控制器测试
+  verify.py           验收脚本（Spec 11 条 AC，输出 JSON 报告）
+  sync-dev.sh         同步到私仓
+docs/
+  开发交接.md         接手开发必读
 vendor/             Three.js r160（MIT）
 .matt-core/         项目流程记录（需求、Spec、工单、验收、复盘）
 ```
@@ -94,7 +98,12 @@ vendor/             Three.js r160（MIT）
 ```bash
 node tools/check_layout.mjs     # 数据：字段、重叠、越界、POI 反查
 node tools/test_colliders.mjs   # 碰撞：96 个撞击用例 + 控制器自测
+python3 tools/verify.py         # 验收：Spec 11 条 AC，自动 9 条 + 需人工 2 条
 ```
+
+## 接手开发先看这个
+
+**[docs/开发交接.md](docs/开发交接.md)** —— 项目当前状态、代码地图、必须遵守的约定（坐标系 / yaw 口径 / 分层 / 材质缓存 / 碰撞分工）、常见改动怎么做、调试参数、已知问题、下一步。
 
 ## 仓库与开发同步
 
