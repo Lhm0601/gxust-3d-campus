@@ -82,6 +82,8 @@ const controller = makeController({
 // 先接室内区域（它会按 spawn 的 y 落到所在楼层），再接地形高度——反过来会把室内的 y 压回地面
 controller.setZone({ enter: dorm.enter, floorAt: dorm.floorAt, resolve: dorm.resolve, camDist: 3.2 });   // 进楼后用室内碰撞与楼板高度，镜头拉近
 controller.setGround((x, z) => heightAt(x, z) || 0);
+// 调试：?pitch= 俯角（弧度，默认 0.3）。取建筑立面用的低俯角
+if (params.has('pitch')) controller.setPose({ camPitch: num('pitch', 0.3) });
 
 // ── 阴影相机跟着角色走（覆盖 160 m 见方）──────────────────────────────────
 const SHADOW_HALF = 80;

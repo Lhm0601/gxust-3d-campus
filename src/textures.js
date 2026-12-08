@@ -30,9 +30,9 @@ import * as THREE from 'three';
 // ───────────────────────────── 配色 ─────────────────────────────
 
 export const PALETTE = {
-  // 立面
-  wall: '#ecebe6',        // 白墙（略暖）
-  wallWarm: '#e9e1d2',    // 米白墙（两翼、宿舍）
+  // 立面（2026-12-08 按官网照片受光面取色替换：原 #ecebe6 / #e9e1d2 过白过冷）
+  wall: '#d8d1c0',        // 主楼群墙色（科教中心 / 两翼）：暖浅灰
+  wallWarm: '#ddd6c5',    // 米白墙（两翼、宿舍）
   plinth: '#bdb9b0',      // 勒脚
   frame: '#f6f5f1',       // 窗框
   glass: '#6f8ea8',       // 蓝灰窗

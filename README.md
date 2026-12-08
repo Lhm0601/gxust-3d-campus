@@ -50,6 +50,24 @@ python3 -m http.server 8765
 
 地图与影像只用于目视读数，不入库、不作贴图。
 
+## 建筑外观
+
+一栋一条，全在 `src/data/look.js`。**细化建筑只改这张表，不用碰几何代码。**
+
+| 字段 | 作用 |
+|---|---|
+| `style` | `'grid'` 窗格立面 / `'band'` 横向带窗（玻璃带 + 壁柱） |
+| `wall` | 墙面主色（HEX） |
+| `roof` | 屋顶色块 `brown` / `blue` / `grey` / `red` |
+| `glass` | 玻璃色（可选，默认 `PALETTE.glass`） |
+| `pier` | 竖向壁柱道数（仅 `band` 有效，可选） |
+| `ring` | 回字形内院的边梁宽度（米；填了才挖内院，可选） |
+| `bay` | 柱距（米；留空 = 全局 `BAY` 3.4 m，可选） |
+
+改完记得跑一遍页面确认没报错；`campus.js` 的 `buildingLook()` 只做查表，查不到走 `DEFAULT_LOOK`。
+
+参考素材：`.tmp/VR/ground/cards/`（720yun 免费场景的建筑参考卡）、`参考/官网_文昌校区/`（官网 21 张）。这两处都只作目视参考，**不入库、不作贴图**。
+
 ## 目录
 
 ```
@@ -63,6 +81,7 @@ src/
   stickman3d.js     小条 3D 角色
   textures.js       程序化贴图
   data/layout.js    校园米制平面数据
+  data/look.js      建筑外观表（立面 / 屋顶 / 柱距）
 tools/
   check_layout.mjs    布局数据校验（含高德 POI 反查）
   test_colliders.mjs  碰撞与控制器测试
