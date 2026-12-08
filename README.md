@@ -77,6 +77,32 @@ node tools/check_layout.mjs     # 数据：字段、重叠、越界、POI 反查
 node tools/test_colliders.mjs   # 碰撞：96 个撞击用例 + 控制器自测
 ```
 
+## 仓库与开发同步
+
+这个项目有两个仓库，用途不同：
+
+| 仓库 | 内容 | 用途 |
+|---|---|---|
+| [gxust-3d-campus](https://github.com/Lhm0601/gxust-3d-campus)（公开） | 只有产品文件 | 发布，GitHub Pages 演示 |
+| gxust-3d-campus-dev（私有） | 全部内容（含 `.tmp/` 工作产物与 `参考/` 版权素材） | 换设备继续开发 |
+
+**换设备开发**：
+
+```bash
+git clone https://github.com/Lhm0601/gxust-3d-campus-dev.git
+cd gxust-3d-campus-dev
+python3 -m http.server 8765
+```
+
+**改完同步回私仓**：
+
+```bash
+tools/sync-dev.sh                    # 同步并推送
+tools/sync-dev.sh "改了什么"          # 带自定义提交信息
+```
+
+脚本用临时索引构建完整树，**不切分支、不动磁盘上的 `.tmp/` 和 `参考/`**（这两个目录在发布仓库里被 `.gitignore` 排除，直接切分支会被删掉）。
+
 ## 许可
 
 代码 MIT（见 `LICENSE`）。Three.js 为 MIT（见 `vendor/THREE-LICENSE.txt`）。

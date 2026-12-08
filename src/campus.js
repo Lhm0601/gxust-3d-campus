@@ -22,6 +22,8 @@
 //      这样 'facade' + style:'plain' 的纯色材质在树冠上不会出现贴图暗带。
 //   5. 文本贴图（校名）用 textCanvas() 现场画，不画校徽。
 
+import { BUILDING_LOOK, DEFAULT_LOOK } from './data/look.js';
+
 export const LAYERS = {
   ground:   { y: 0.0,   order: 0 },   // 草地底面
   roadCity: { y: 0.01,  order: 1 },   // 校外道路（文昌路）
@@ -1052,21 +1054,12 @@ function ellipseCurbGeometry(THREE, rx, rz, width, height, seg, skip) {
 
 // ── 建筑 ──
 
-function buildingLook(b, tex) {
-  const P = tex.PALETTE, id = b.id;
-  if (id === 'science') return { style: 'grid', wall: P.wall, roof: 'brown', ring: 7 };          // 回字形内院楼（数据注：填充率 0.70）
-  if (id === 'chongwen-10') return { style: 'grid', wall: P.wallWarm, roof: 'brown', ring: 12 };  // 回字形带天井
-  if (/^(shangli-|chongwen-|south-grad$|grad-n$|grad-dorm-n$)/.test(id)) return { style: 'grid', wall: P.wallWarm, roof: 'brown' };   // 宿舍
-  if (/^canteen/.test(id)) return { style: 'band', wall: P.wallWarm, roof: 'blue', pier: 3 };                                          // 食堂（彩钢顶）
-  if (/^(office-old|continuing|grad-office|student-service|clinic)$/.test(id)) return { style: 'band', wall: P.wall, roof: 'grey', pier: 3 };
-  switch (id) {
-    case 'gym': return { style: 'band', wall: P.wall, roof: 'blue', glass: '#5b7893', pier: 4 };
-    case 'gongxun-1': case 'gongxun-2': return { style: 'band', wall: P.wall, roof: 'blue', pier: 4 };
-    case 'library': case 'library-n': return { style: 'band', wall: P.wall, roof: 'grey', glass: '#5b7893', pier: 4 };
-    case 'auditorium': return { style: 'band', wall: P.wallWarm, roof: 'red', pier: 4 };
-    case 'kindergarten': return { style: 'grid', wall: '#f3e4d2', roof: 'red' };
-    default: return { style: 'grid', wall: P.wall, roof: 'grey' };
-  }
+/**
+ * 建筑外观：查 `src/data/look.js` 的表，查不到走 DEFAULT_LOOK。
+ * 细化建筑时改那张表即可，不用碰这里的几何代码；`bay` 留空 = 全局 BAY。
+ */
+function buildingLook(b) {
+  return BUILDING_LOOK[b.id] || DEFAULT_LOOK;
 }
 
 /** 回字形四条边梁（世界坐标的有向矩形；long = 长边沿本地 X 还是 Z）。 */
@@ -1091,8 +1084,9 @@ function ringColliderRects(b, bar) {
 function addBuildingPart(ctx, part, b, look, name, acc) {
   const { THREE, tex } = ctx;
   const h = b.h, yTop = h - PARAPET, a = ((part.rot || 0) * Math.PI) / 180;
+  const bay = look.bay || BAY;          // 柱距：外观表里没写就用全局 BAY（3.4 m）
   const face = (len) => tex.surfaceMaterial('facade', {
-    cols: Math.max(1, Math.round(len / BAY)), rows: b.floors, style: look.style, wall: look.wall,
+    cols: Math.max(1, Math.round(len / bay)), rows: b.floors, style: look.style, wall: look.wall,
     ...(look.glass ? { glass: look.glass } : {}), ...(look.pier ? { pier: look.pier } : {}),
   });
   const f = { px: true, nx: true, pz: true, nz: true, ...(part.faces || {}) };
