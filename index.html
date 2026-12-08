@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小条广西科大3D校园</title>
+<style>
+  :root { --ink: #1e2a33; --paper: rgba(250, 248, 242, 0.92); --line: rgba(30, 42, 51, 0.16); --accent: #2f6f5e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3f2; color: var(--ink);
+    font: 14px/1.5 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .panel { position: fixed; background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(30, 42, 51, 0.14); backdrop-filter: blur(6px); }
+  #title { top: 14px; left: 14px; padding: 10px 14px; max-width: 340px; }
+  #title h1 { margin: 0 0 2px; font-size: 17px; letter-spacing: 0.5px; }
+  #title p { margin: 0; font-size: 12px; opacity: 0.78; }
+  #help { bottom: 14px; left: 14px; padding: 10px 14px; font-size: 12px; }
+  #help kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; text-align: center;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: #fff; font: inherit; }
+  #places { top: 14px; right: 14px; width: 210px; max-height: calc(100vh - 28px); overflow: auto; padding: 8px; }
+  #places h2 { margin: 2px 6px 6px; font-size: 12px; font-weight: 600; opacity: 0.7; }
+  #places button { display: block; width: 100%; padding: 6px 8px; margin: 0 0 2px; text-align: left; font: inherit;
+    color: inherit; background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+  #places button:hover, #places button:focus-visible { background: rgba(47, 111, 94, 0.12); outline: none; }
+  #places button[aria-current="true"] { background: rgba(47, 111, 94, 0.18); font-weight: 600; }
+  #notice { bottom: 14px; right: 14px; padding: 8px 12px; font-size: 12px; max-width: 320px; }
+  #schematic { top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 13px;
+    background: rgba(255, 244, 214, 0.95); border-color: rgba(160, 120, 20, 0.35); max-width: 70vw; }
+  #schematic { top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 13px;
+    background: rgba(255, 244, 214, 0.95); border-color: rgba(160, 120, 20, 0.35); max-width: 70vw; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #cfe3f2; font-size: 15px; }
+  body.ui-off .panel { display: none; }
+  @media (max-width: 720px) { #places { display: none; } #title { max-width: 60vw; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading">正在生成校园…</div>
+
+<div id="title" class="panel">
+  <h1>小条广西科大3D校园</h1>
+  <p>广西科技大学文昌校区 · 可走进去的 3D 校园</p>
+</div>
+
+<div id="places" class="panel" aria-label="地点">
+  <h2>地点</h2>
+  <div id="place-list"></div>
+</div>
+
+<div id="help" class="panel">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 行走　<kbd>Shift</kbd> 跑<br>
+  鼠标拖动 转视角　滚轮 远近
+</div>
+
+<div id="schematic" class="panel" hidden>室内为示意：门厅、楼梯间、走廊与 601 室按常见宿舍格局布置，非实测。</div>
+
+<div id="schematic" class="panel" hidden>室内为示意：门厅、楼梯间、走廊与 601 室按常见宿舍格局布置，非实测。</div>
+
+<div id="notice" class="panel">非官方个人作品，与广西科技大学无关。建筑体量与位置为估算，仅供认路。</div>
+
+<script>
+  // ES 模块不能从 file:// 加载（浏览器安全限制）。直接双击打开时给出提示，而不是一直停在"正在生成校园…"。
+  if (location.protocol === 'file:') {
+    var box = document.getElementById('loading');
+    box.innerHTML = '<div style="max-width:560px;padding:24px 28px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(30,42,51,.18);line-height:1.7">'
+      + '<h2 style="margin:0 0 8px;font-size:18px">需要用本地服务打开</h2>'
+      + '<p style="margin:0 0 10px">浏览器不允许从 <code>file://</code> 直接加载 ES 模块。请在项目目录里运行：</p>'
+      + '<pre style="margin:0 0 10px;padding:10px 12px;background:#f4f2ec;border-radius:8px;overflow:auto;font-size:13px">python3 -m http.server 8765</pre>'
+      + '<p style="margin:0">然后访问 <a href="http://127.0.0.1:8765/" style="color:#2f6f5e">http://127.0.0.1:8765/</a></p></div>';
+  }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
