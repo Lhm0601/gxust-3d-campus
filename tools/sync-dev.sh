@@ -68,7 +68,7 @@ unset GIT_INDEX_FILE
 git branch -f dev "$COMMIT"
 
 echo "→ 推送 dev → 私仓 main"
-git push private dev:main
+git -c http.version=HTTP/1.1 push private dev:main
 
 echo
 echo "✓ 完成：https://github.com/Lhm0601/gxust-3d-campus-dev"
