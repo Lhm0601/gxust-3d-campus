@@ -1471,6 +1471,171 @@ function buildBoundary(ctx) {
 
 // ── 树 ──
 
+// ───────────────────────────── 细节：屋顶设备 / 入口 / 路灯 ─────────────────────────────
+//
+// 让建筑"有细节"而不是一个盒子。全部程序化、确定性（按 building.id 哈希取随机种子），
+// 按材质合并成少数几个 mesh，避免 61 栋 × 每栋几个盒子把 draw call 打爆。
+
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function rngOf(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+/** 细节构件：按材质收集几何体，最后各合并成一个 mesh。 */
+function buildDetails(ctx) {
+  const { THREE, layout } = ctx;
+  const buckets = new Map();                      // 材质 key → { mat, geos: [] }
+  const push = (matKey, mat, geo) => {
+    if (!buckets.has(matKey)) buckets.set(matKey, { mat, geos: [] });
+    buckets.get(matKey).geos.push(geo);
+  };
+  const box = (w, h, d, x, y, z, ry = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    return g;
+  };
+  const cyl = (r1, r2, h, x, y, z, seg = 12) => {
+    const g = new THREE.CylinderGeometry(r1, r2, h, seg);
+    g.translate(x, y, z);
+    return g;
+  };
+
+  const MAT = {
+    equip: plainMat(ctx, '#a8a49b'),      // 设备灰（楼梯间、风机）
+    tank: plainMat(ctx, '#d9d6cf'),       // 水箱白
+    panel: plainMat(ctx, '#3b4652'),      // 太阳能板深蓝
+    ac: plainMat(ctx, '#c9c6be'),         // 空调外机
+    canopy: plainMat(ctx, '#cfcac0'),     // 雨棚
+    step: plainMat(ctx, '#c4c0b7'),       // 台阶
+    pole: plainMat(ctx, '#6b6f72'),       // 灯杆
+    lamp: plainMat(ctx, '#f2efe6'),       // 灯罩
+  };
+
+  const isDorm = (id) => /^(shangli|chongwen|grad|south-grad)/.test(id);
+  const isCanteen = (id) => /^canteen/.test(id);
+  const isBig = (b) => b.floors >= 5;
+
+  for (const b of layout.BUILDINGS) {
+    const rnd = rngOf(hashStr(b.id));
+    const x0 = b.cx - b.w / 2, x1 = b.cx + b.w / 2;
+    const z0 = b.cz - b.d / 2, z1 = b.cz + b.d / 2;
+    const roof = b.h - PARAPET;            // 屋面（女儿墙底）
+    const top = b.h;                       // 女儿墙顶
+    const small = Math.min(b.w, b.d);
+
+    // ── 屋顶：楼梯出屋面（每栋必有，位置随机偏在一侧）──
+    const sw = Math.min(5.5, Math.max(3.2, b.w * 0.16));
+    const sd = Math.min(5.0, Math.max(3.0, b.d * 0.30));
+    const sh = 2.6 + rnd() * 0.9;
+    const sx = x0 + b.w * (0.18 + rnd() * 0.64);
+    const sz = z0 + b.d * (0.25 + rnd() * 0.50);
+    push('equip', MAT.equip, box(sw, sh, sd, sx, roof + sh / 2, sz));
+    // 顶盖（挑出 0.25 m）
+    push('equip', MAT.equip, box(sw + 0.5, 0.18, sd + 0.5, sx, roof + sh + 0.09, sz));
+
+    // ── 屋顶：水箱（宿舍 2 个、食堂 2 个、其余 1 个；小的楼不放）──
+    if (small >= 10) {
+      const n = isDorm(b.id) || isCanteen(b.id) ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const tx = x0 + b.w * (0.22 + 0.28 * i + rnd() * 0.12);
+        const tz = z0 + b.d * (0.30 + rnd() * 0.40);
+        const tr = 0.85 + rnd() * 0.45, th = 1.9 + rnd() * 0.8;
+        push('tank', MAT.tank, cyl(tr, tr, th, tx, roof + th / 2 + 0.35, tz, 12));
+        // 支座
+        push('equip', MAT.equip, box(tr * 2 + 0.2, 0.35, tr * 2 + 0.2, tx, roof + 0.175, tz));
+      }
+    }
+
+    // ── 屋顶：太阳能热水器（仅宿舍，一排斜板 —— 卫星读图时见崇文园屋顶有一排）──
+    if (isDorm(b.id) && b.w >= 20) {
+      const cols = Math.max(2, Math.floor((b.w - 6) / 3.2));
+      for (let i = 0; i < cols; i++) {
+        const px_ = x0 + 3.0 + i * 3.2;
+        const pz_ = z0 + b.d * 0.62;
+        const g = new THREE.BoxGeometry(2.4, 0.10, 1.5);
+        g.rotateX(-Math.PI / 5);                    // 30° 仰角
+        g.translate(px_, roof + 0.95, pz_);
+        push('panel', MAT.panel, g);
+        // 支架
+        push('equip', MAT.equip, box(0.10, 0.9, 0.10, px_ - 1.0, roof + 0.45, pz_ - 0.6));
+        push('equip', MAT.equip, box(0.10, 0.9, 0.10, px_ + 1.0, roof + 0.45, pz_ - 0.6));
+      }
+    }
+
+    // ── 南立面：空调外机（5 层以上、非食堂，随机 2–4 台）──
+    if (isBig(b) && !isCanteen(b.id) && b.w >= 12) {
+      const n = 2 + Math.floor(rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const ax = x0 + b.w * (0.15 + rnd() * 0.70);
+        const fl = 1 + Math.floor(rnd() * Math.max(1, b.floors - 1));
+        const ay = Math.min(roof - 1.2, fl * 3.3 + 0.9);
+        push('ac', MAT.ac, box(0.85, 0.62, 0.38, ax, ay, z1 + 0.20));
+      }
+    }
+
+    // ── 入口：南面正中雨棚 + 台阶（主轴三栋另有专门做法，这里跳过）──
+    if (!/^(kejiao|kejiao-west|east-wing)$/.test(b.id) && b.w >= 12) {
+      const cw = Math.min(9, Math.max(5, b.w * 0.24));
+      const cd = 2.2;
+      const cy = 3.35;
+      push('canopy', MAT.canopy, box(cw, 0.22, cd, b.cx, cy, z1 + cd / 2));   // 雨棚
+      push('canopy', MAT.canopy, box(0.16, 0.16, cd, b.cx - cw / 2 + 0.1, cy - 0.30, z1 + cd / 2)); // 拉杆
+      push('canopy', MAT.canopy, box(0.16, 0.16, cd, b.cx + cw / 2 - 0.1, cy - 0.30, z1 + cd / 2));
+      // 台阶两级
+      push('step', MAT.step, box(cw * 0.62, 0.15, 0.55, b.cx, 0.075, z1 + 0.28));
+      push('step', MAT.step, box(cw * 0.50, 0.15, 0.50, b.cx, 0.225, z1 + 0.02));
+    }
+  }
+
+  // ── 路灯：沿中轴路 + 楼前东西路 + 主要道路 ──
+  const lampAt = (x, z) => {
+    push('pole', MAT.pole, cyl(0.09, 0.12, 4.2, x, 2.1, z, 6));
+    push('pole', MAT.pole, box(0.12, 0.12, 0.9, x, 4.18, z));       // 横臂
+    push('lamp', MAT.lamp, box(0.42, 0.20, 0.68, x, 4.06, z + 0.42)); // 灯罩
+  };
+  const road = (id) => (layout.ROADS || []).find((r) => r.id === id);
+  const along = (r, spacing) => {
+    if (!r || !r.points) return;
+    for (let i = 0; i < r.points.length - 1; i++) {
+      const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.floor(len / spacing));
+      const nx = -(bz - az) / (len || 1), nz = (bx - ax) / (len || 1);   // 法向
+      const off = (r.width || 6) / 2 + 1.4;
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        const x = ax + (bx - ax) * t + nx * off * (k % 2 ? 1 : -1);
+        const z = az + (bz - az) * t + nz * off * (k % 2 ? 1 : -1);
+        lampAt(x, z);
+      }
+    }
+  };
+  along(road('axis'), 22);
+  along(road('fore-road'), 26);
+  along(road('liliu'), 30);
+  along(road('zongyuan-m'), 34);
+
+  // ── 合并 ──
+  let meshes = 0, tris = 0;
+  for (const [key, { mat, geos }] of buckets) {
+    if (!geos.length) continue;
+    const g = mergeGeometries(ctx.THREE, geos);
+    const m = new THREE.Mesh(g, mat);
+    m.name = 'detail-' + key;
+    m.castShadow = true; m.receiveShadow = true;
+    ctx.group.add(m);
+    meshes++;
+    tris += g.attributes.position.count / 3;
+  }
+  return { meshes, triangles: Math.round(tris), buckets: buckets.size };
+}
+
 function buildRestTrees(ctx, terrain, lines, wallSegs) {
   const { THREE, layout } = ctx;
   const geos = roundTreeGeometries(THREE);
@@ -1653,6 +1818,7 @@ export function buildRest({ THREE, layout, tex }) {
   buildHill(ctx, terrain);
   const wallSegs = buildBoundary(ctx);
   const trees = buildRestTrees(ctx, terrain, lines, wallSegs);
+  const details = buildDetails(ctx);
 
   const N = Math.PI;                                    // yaw：朝北（−Z）
   const anchors = {};
@@ -1675,6 +1841,6 @@ export function buildRest({ THREE, layout, tex }) {
     spawn: { x: 1, z: -47, yaw: N },                    // 与主轴一致（main.js 实际用的是 buildMainAxis 的 spawn）
     anchors,
     heightAt: terrain.heightAt,
-    stats: { trees, roadOrder: ctx.roadOrder || {} },
+    stats: { trees, details, roadOrder: ctx.roadOrder || {} },
   };
 }
