@@ -26,6 +26,26 @@ python3 -m http.server 8765
 
 调试参数：`?x=&z=&y=&yaw=&cam=&ui=0`（坐标单位米，`yaw` 弧度，`ui=0` 隐藏界面）。
 
+## Unity 网页版（/unity/）
+
+除了上面的 Three.js 版，仓库里还带一个 Unity 6 构建的互动版，入口在 <https://lhm0601.github.io/gxust-3d-campus/unity/>，首页左上角有链接。
+
+| 操作 | 按键 |
+|---|---|
+| 行走 | `W` `A` `S` `D` |
+| 跑 | `Shift` |
+| 跳跃 | `空格` |
+| 切换第一 / 第三人称 | `V` |
+| 转视角 | 按住右键拖动 |
+| 隐藏界面 | `H` |
+
+- 网页包约 30 MB，首次打开要先下载（之后走浏览器缓存）。
+- GitHub Pages 不能给 `.unityweb` 发 `Content-Encoding` 响应头，所以构建时打开了 Unity 的
+  Decompression Fallback，由加载器在浏览器里解压；`Build/WebPreview.worker.js.unityweb`
+  是 Unity 6.0.40 回退加载器要求、但单线程构建不产出的空 worker，构建脚本会自动补上。
+- `unity/` 里的 `Build/`、`StreamingAssets/`、`TemplateData/` 来自 Unity 工程的
+  `Builds/WebPreview`，发布时整目录拷过来即可；页面外壳是 `unity/index.html`。
+
 ## 内容
 
 - **全校区**：61 栋建筑、4 处水体（鹿鸣湖、积微湖、南大门景观水体两池）、1 座山（螺蛳山，高差 35 m）、田径场、6 片绿地、3 处广场、26 条道路、5 个校门构件。

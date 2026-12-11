@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>广西科大 3D 校园 · Unity 网页版（内测）</title>
+<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<style>
+  :root { --ink:#1e2a33; --paper:rgba(250,248,242,.92); --line:rgba(30,42,51,.16); --accent:#2f6f5e; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#cfe3f2; color:var(--ink);
+    font:14px/1.6 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  #unity-canvas { display:block; width:100%; height:100%; outline:none; background:#cfe3f2; }
+  .panel { position:fixed; background:var(--paper); border:1px solid var(--line); border-radius:10px;
+    box-shadow:0 6px 24px rgba(30,42,51,.14); backdrop-filter:blur(6px); }
+  #title { top:14px; left:14px; padding:10px 14px; max-width:min(380px,60vw); }
+  #title h1 { margin:0 0 2px; font-size:17px; letter-spacing:.5px; }
+  #title p { margin:0; font-size:12px; opacity:.78; }
+  #title .back { display:inline-block; margin-top:6px; font-size:12px; color:var(--accent); text-decoration:none; }
+  #title .back:hover { text-decoration:underline; }
+  #help { bottom:14px; left:14px; padding:10px 14px; font-size:12px; }
+  #help kbd { display:inline-block; min-width:20px; padding:0 5px; margin:0 1px; text-align:center;
+    border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:#fff; font:inherit; }
+  #help button { margin-top:6px; padding:3px 10px; font:inherit; font-size:12px; color:inherit;
+    background:#fff; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+  #help button:hover { background:rgba(47,111,94,.1); }
+  #notice { bottom:14px; right:14px; padding:8px 12px; font-size:12px; max-width:320px; }
+  #unity-warning { position:fixed; top:0; left:0; right:0; z-index:20; }
+  #unity-warning div { padding:8px 12px; font-size:13px; text-align:center; }
+  #loading { position:fixed; inset:0; z-index:30; display:grid; place-content:center; gap:14px;
+    justify-items:center; background:#cfe3f2; color:#1e2a33; text-align:center; padding:24px; }
+  #loading .brand { font-size:18px; letter-spacing:1px; }
+  #loading .hint { font-size:13px; opacity:.7; max-width:32ch; }
+  #loading .track { width:min(360px,70vw); height:6px; border-radius:3px; background:rgba(30,42,51,.14); overflow:hidden; }
+  #loading .track i { display:block; width:0; height:100%; border-radius:3px; background:var(--accent); transition:width .2s; }
+  #loading.error .track { display:none; }
+  #loading.error .hint { opacity:1; color:#8a2b1f; }
+  body.ui-hidden .panel { display:none; }
+  @media (max-width:640px) { #help { display:none; } #title p.mobile { display:block; } }
+  #title p.mobile { display:none; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+
+<div id="unity-warning"></div>
+
+<div id="title" class="panel">
+  <h1>广西科大 3D 校园 · Unity 版</h1>
+  <p>广西科技大学文昌校区 · 浏览器内测</p>
+  <p class="mobile">手机性能有限，建议用电脑浏览器打开。</p>
+  <a class="back" href="../">← 回到 Three.js 版</a>
+</div>
+
+<div id="help" class="panel">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走　<kbd>Shift</kbd> 跑　<kbd>空格</kbd> 跳<br>
+  <kbd>V</kbd> 切换第一 / 第三人称　按住右键拖动 转视角<br>
+  <button id="fullscreen" type="button">全屏</button>
+</div>
+
+<div id="notice" class="panel">非官方个人作品，与广西科技大学无关。建筑体量与位置为估算，仅供认路。</div>
+
+<div id="loading">
+  <div class="brand">正在打开校园…</div>
+  <div class="track"><i id="bar"></i></div>
+  <div class="hint" id="status">首次打开要下载 30 MB 左右的场景数据，请稍候。</div>
+</div>
+
+<script>
+  var canvas = document.querySelector('#unity-canvas');
+  var loading = document.getElementById('loading');
+  var statusText = document.getElementById('status');
+  var bar = document.getElementById('bar');
+  var buildUrl = 'Build';
+  var loaderUrl = buildUrl + '/WebPreview.loader.js';
+  var config = {
+    dataUrl: buildUrl + '/WebPreview.data.unityweb',
+    frameworkUrl: buildUrl + '/WebPreview.framework.js.unityweb',
+    codeUrl: buildUrl + '/WebPreview.wasm.unityweb',
+    workerUrl: buildUrl + '/WebPreview.worker.js.unityweb',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: 'GXUST Campus (unofficial)',
+    productName: 'GXUSTCampusUnity',
+    productVersion: '1.0',
+    showBanner: unityShowBanner
+  };
+
+  function unityShowBanner(msg, type) {
+    var warningBanner = document.querySelector('#unity-warning');
+    function updateBannerVisibility() {
+      warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+    }
+    var div = document.createElement('div');
+    div.innerHTML = msg;
+    warningBanner.appendChild(div);
+    if (type == 'error') div.style.cssText = 'background:#fdecea;color:#8a2b1f;border-bottom:1px solid #e0b4ae';
+    else {
+      if (type == 'warning') div.style.cssText = 'background:#fff6d8;color:#6b4d00;border-bottom:1px solid #e8d48a';
+      setTimeout(function () {
+        warningBanner.removeChild(div);
+        updateBannerVisibility();
+      }, 6000);
+    }
+    updateBannerVisibility();
+  }
+
+  function fail(message) {
+    loading.className = 'error';
+    statusText.textContent = message;
+    bar.parentNode.style.display = 'none';
+    window.__unityFailed = true;
+  }
+
+  window.addEventListener('error', function (e) {
+    if (!window.__unityReady) fail('加载出错：' + (e.message || e.error));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    if (!window.__unityReady) fail('加载出错：' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+  });
+
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+    var meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+    document.head.appendChild(meta);
+    config.devicePixelRatio = 1;
+  }
+
+  var script = document.createElement('script');
+  script.src = loaderUrl;
+  script.onload = function () {
+    statusText.textContent = '正在下载并解压场景…';
+    createUnityInstance(canvas, config, function (progress) {
+      bar.style.width = Math.round(progress * 100) + '%';
+      statusText.textContent = '正在下载并解压场景… ' + Math.round(progress * 100) + '%';
+    }).then(function (unityInstance) {
+      window.__unityReady = true;
+      loading.style.display = 'none';
+      document.getElementById('fullscreen').onclick = function () { unityInstance.SetFullscreen(1); };
+    }).catch(function (message) {
+      fail('启动失败：' + message + '（请刷新重试，或换个浏览器）');
+    });
+  };
+  script.onerror = function () { fail('加载器下载失败，请刷新重试。'); };
+  document.body.appendChild(script);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'h' && !event.repeat) document.body.classList.toggle('ui-hidden');
+  });
+</script>
+</body>
+</html>
