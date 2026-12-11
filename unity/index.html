@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <link rel="preload" as="fetch" crossorigin="anonymous" href="releases/4eca70902e2e/StreamingAssets/Sectors/sector-0-0.unityweb">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>广西科大 3D 校园 · Unity 网页版（内测）</title>
@@ -63,7 +64,7 @@
 <div id="loading">
   <div class="brand">正在打开校园…</div>
   <div class="track"><i id="bar"></i></div>
-  <div class="hint" id="status">首次打开要下载 30 MB 左右的场景数据，请稍候。</div>
+  <div class="hint" id="status">正在准备南门游览区，首批约 11.7 MB。其余区域会随游览加载。</div>
 </div>
 
 <script>
@@ -71,14 +72,14 @@
   var loading = document.getElementById('loading');
   var statusText = document.getElementById('status');
   var bar = document.getElementById('bar');
-  var buildUrl = 'Build';
-  var loaderUrl = buildUrl + '/WebPreview.loader.js';
+  var buildUrl = 'releases/4eca70902e2e/Build';
+  var loaderUrl = buildUrl + '/WebPerformance.loader.js';
   var config = {
-    dataUrl: buildUrl + '/WebPreview.data.unityweb',
-    frameworkUrl: buildUrl + '/WebPreview.framework.js.unityweb',
-    codeUrl: buildUrl + '/WebPreview.wasm.unityweb',
+    dataUrl: buildUrl + '/WebPerformance.data.unityweb',
+    frameworkUrl: buildUrl + '/WebPerformance.framework.js.unityweb',
+    codeUrl: buildUrl + '/WebPerformance.wasm.unityweb',
     workerUrl: buildUrl + '/WebPreview.worker.js.unityweb',
-    streamingAssetsUrl: 'StreamingAssets',
+    streamingAssetsUrl: 'releases/4eca70902e2e/StreamingAssets',
     companyName: 'GXUST Campus (unofficial)',
     productName: 'GXUSTCampusUnity',
     productVersion: '1.0',
@@ -129,10 +130,10 @@
   var script = document.createElement('script');
   script.src = loaderUrl;
   script.onload = function () {
-    statusText.textContent = '正在下载并解压场景…';
+    statusText.textContent = '正在启动校园…';
     createUnityInstance(canvas, config, function (progress) {
       bar.style.width = Math.round(progress * 100) + '%';
-      statusText.textContent = '正在下载并解压场景… ' + Math.round(progress * 100) + '%';
+      statusText.textContent = '正在启动校园… ' + Math.round(progress * 100) + '%';
     }).then(function (unityInstance) {
       window.__unityReady = true;
       loading.style.display = 'none';
