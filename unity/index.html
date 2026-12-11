@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <link rel="preload" as="fetch" crossorigin="anonymous" href="releases/4eca70902e2e/StreamingAssets/Sectors/sector-0-0.unityweb">
+  <link rel="preload" as="fetch" crossorigin="anonymous" href="releases/b36f4ee04146/StreamingAssets/Sectors/sector-0-0.unityweb">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>广西科大 3D 校园 · Unity 网页版（内测）</title>
@@ -13,7 +13,7 @@
     font:14px/1.6 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
   #unity-canvas { display:block; width:100%; height:100%; outline:none; background:#cfe3f2; }
   .panel { position:fixed; background:var(--paper); border:1px solid var(--line); border-radius:10px;
-    box-shadow:0 6px 24px rgba(30,42,51,.14); backdrop-filter:blur(6px); }
+    box-shadow:0 6px 24px rgba(30,42,51,.14); }
   #title { top:14px; left:14px; padding:10px 14px; max-width:min(380px,60vw); }
   #title h1 { margin:0 0 2px; font-size:17px; letter-spacing:.5px; }
   #title p { margin:0; font-size:12px; opacity:.78; }
@@ -57,6 +57,11 @@
   <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走　<kbd>Shift</kbd> 跑　<kbd>空格</kbd> 跳<br>
   <kbd>V</kbd> 切换第一 / 第三人称　按住右键拖动 转视角<br>
   <button id="fullscreen" type="button">全屏</button>
+  <label for="campus-quality">画质</label>
+  <select id="campus-quality">
+    <option value="smooth">流畅</option>
+    <option value="detail">完整</option>
+  </select>
 </div>
 
 <div id="notice" class="panel">非官方个人作品，与广西科技大学无关。建筑体量与位置为估算，仅供认路。</div>
@@ -69,20 +74,44 @@
 
 <script>
   var canvas = document.querySelector('#unity-canvas');
+  var qualityMenu = document.getElementById('campus-quality');
+  var pageUrl = new URL(window.location.href);
+  var detailed = pageUrl.searchParams.get('quality') === 'detail';
+  qualityMenu.value = detailed ? 'detail' : 'smooth';
+  qualityMenu.onchange = function () {
+    pageUrl.searchParams.set('quality', qualityMenu.value);
+    window.location.href = pageUrl.href;
+  };
+
+  function resizeRenderBuffer() {
+    var width = Math.max(1, canvas.clientWidth);
+    var height = Math.max(1, canvas.clientHeight);
+    var ratio = Math.min(window.devicePixelRatio || 1, 1);
+    if (!detailed) ratio = Math.min(ratio, 0.8, Math.sqrt(560000 / (width * height)));
+    var renderWidth = Math.max(1, Math.round(width * ratio));
+    var renderHeight = Math.max(1, Math.round(height * ratio));
+    if (canvas.width !== renderWidth) canvas.width = renderWidth;
+    if (canvas.height !== renderHeight) canvas.height = renderHeight;
+  }
+  resizeRenderBuffer();
+  new ResizeObserver(resizeRenderBuffer).observe(canvas);
+  canvas.addEventListener('pointerdown', function () { canvas.focus({ preventScroll: true }); });
+  canvas.addEventListener('contextmenu', function (event) { event.preventDefault(); });
   var loading = document.getElementById('loading');
   var statusText = document.getElementById('status');
   var bar = document.getElementById('bar');
-  var buildUrl = 'releases/4eca70902e2e/Build';
+  var buildUrl = 'releases/b36f4ee04146/Build';
   var loaderUrl = buildUrl + '/WebPerformance.loader.js';
   var config = {
     dataUrl: buildUrl + '/WebPerformance.data.unityweb',
     frameworkUrl: buildUrl + '/WebPerformance.framework.js.unityweb',
     codeUrl: buildUrl + '/WebPerformance.wasm.unityweb',
     workerUrl: buildUrl + '/WebPreview.worker.js.unityweb',
-    streamingAssetsUrl: 'releases/4eca70902e2e/StreamingAssets',
+    streamingAssetsUrl: 'releases/b36f4ee04146/StreamingAssets',
     companyName: 'GXUST Campus (unofficial)',
     productName: 'GXUSTCampusUnity',
     productVersion: '1.0',
+    matchWebGLToCanvasSize: false,
     showBanner: unityShowBanner
   };
 
@@ -119,14 +148,6 @@
     if (!window.__unityReady) fail('加载出错：' + (e.reason && e.reason.message ? e.reason.message : e.reason));
   });
 
-  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-    var meta = document.createElement('meta');
-    meta.name = 'viewport';
-    meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-    document.head.appendChild(meta);
-    config.devicePixelRatio = 1;
-  }
-
   var script = document.createElement('script');
   script.src = loaderUrl;
   script.onload = function () {
@@ -137,6 +158,7 @@
     }).then(function (unityInstance) {
       window.__unityReady = true;
       loading.style.display = 'none';
+      canvas.focus({ preventScroll: true });
       document.getElementById('fullscreen').onclick = function () { unityInstance.SetFullscreen(1); };
     }).catch(function (message) {
       fail('启动失败：' + message + '（请刷新重试，或换个浏览器）');
